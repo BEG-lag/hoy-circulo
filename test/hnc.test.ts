@@ -236,15 +236,48 @@ describe('contingency overrides', () => {
     expect(evaluateDay(vehicle({ hologram: '1', digit: 3 }), '2026-09-19', { contingency: sat }).status).toBe('restricted');
   });
 
-  it('ignores a stale status and only warns for today', () => {
+  it('keeps announced restrictions when the status is stale, and never says a plain yes today', () => {
     const stale = effectiveStatus(
       { ...activeStatus(now, [restriction({ date: sunday })]).status },
       new Date('2026-09-13T12:00:00-06:00'),
     );
     expect(stale.state).toBe('unknown');
-    const day = evaluateDay(vehicle({ hologram: '0', digit: 7 }), sunday, { contingency: stale, today: sunday });
-    expect(day.status).toBe('free');
-    expect(day.notes.map((n) => n.code)).toContain('contingency-unknown');
+    const ctxStale = { contingency: stale, today: sunday };
+    const restricted = evaluateDay(vehicle({ hologram: '0', digit: 7 }), sunday, ctxStale);
+    expect(restricted.status).toBe('restricted');
+    expect(restricted.notes.map((n) => n.code)).toContain('contingency-last-known');
+    // Not in the list we read, but it may have changed: to be confirmed.
+    const other = evaluateDay(vehicle({ hologram: '0', digit: 3 }), sunday, ctxStale);
+    expect(other.status).toBe('uncertain');
+    expect(other.notes.map((n) => n.code)).toContain('contingency-unknown');
+    // Contingencies never restrict these, so the yes is safe.
+    expect(evaluateDay(vehicle({ hologram: 'E' }), sunday, ctxStale).status).toBe('free');
+    expect(evaluateDay(vehicle({ disabilityPlate: true }), sunday, ctxStale).status).toBe('free');
+  });
+
+  it('replays 9 Dec 2026: 13 hours without an update during a Fase I', () => {
+    const today = '2026-12-09';
+    const stale = effectiveStatus(
+      activeStatus(new Date('2026-12-08T22:43:00-06:00'), [
+        restriction({ date: today, hologram1Digits: [1, 3, 4, 5, 7, 9], hologram0Digits: [3, 4], hologram0Color: 'rojo' }),
+      ]).status,
+      new Date('2026-12-09T11:39:00-06:00'),
+    );
+    expect(stale.unknownReason).toBe('stale');
+    for (const v of [vehicle({ hologram: '0', digit: 4 }), vehicle({ hologram: '1', digit: 7 })]) {
+      expect(evaluateNow(v, new Date('2026-12-09T11:39:00-06:00'), { contingency: stale }).canDriveNow).toBe('no');
+    }
+  });
+
+  it('has no plain yes for today when nothing is known, for any car a contingency can stop', () => {
+    const none = effectiveStatus(null, now);
+    for (const v of allVehicles()) {
+      const day = evaluateDay(v, '2026-12-09', { contingency: none, today: '2026-12-09' });
+      const safe = v.hologram === 'E' || v.disabilityPlate;
+      expect(day.status === 'free', JSON.stringify(v)).toBe(safe);
+      // Other days keep the normal rule.
+      expect(evaluateDay(v, '2026-12-13', { contingency: none, today: '2026-12-09' }).status).toBe('free');
+    }
   });
 
   it('combines contingency hours with Hoy No Circula', () => {

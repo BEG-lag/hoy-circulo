@@ -2,8 +2,9 @@ name: Deploy to GitHub Pages
 
 # Builds the app, refreshes the contingency status from the CAMe communiqués,
 # and publishes to https://beg-lag.github.io/hoy-circulo/.
-# Runs on every push to main, on demand, and every 30 minutes so status.json
-# stays fresh (the app distrusts a status older than 3 hours).
+# Runs on every push to main, on demand, and on a schedule. GitHub runs the
+# schedule only a few times a day, so this status.json is the backup; the app
+# first asks the live function (src/server/status.ts, on Vercel).
 
 on:
   push:

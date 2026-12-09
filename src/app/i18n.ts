@@ -102,7 +102,8 @@ const es = {
     'contingency-free': 'La contingencia ambiental no restringe tu auto este día.',
     'contingency-unknown-details': 'No pudimos leer qué placas restringe la contingencia. Revisa el comunicado.',
     'contingency-pending': 'Contingencia activa: la CAMe anunciará las restricciones de este día.',
-    'contingency-unknown': 'No pudimos confirmar si hay contingencia ambiental hoy.',
+    'contingency-last-known': 'Según el último comunicado que leímos. Confirma con la CAMe si sigue vigente.',
+    'contingency-unknown': 'No pudimos confirmar si hay contingencia ambiental hoy. Revisa el anuncio de la CAMe antes de salir.',
   },
 
   weekTitle: 'Próximos 7 días',
@@ -139,6 +140,7 @@ const es = {
   contingencyActiveNoPhase: 'Contingencia ambiental activa',
   pollutants: { ozono: ' por ozono', particulas: ' por partículas', combinada: ' combinada (ozono y partículas)' },
   contingencyUnknown: 'No pudimos confirmar si hay contingencia ambiental',
+  contingencyLastKnown: 'Contingencia ambiental, según el último comunicado que leímos',
   contingencyUnknownHelp: 'Consulta el anuncio oficial de la CAMe antes de salir.',
   contingencyLatest: (date: string, kind: string) => `Último comunicado de contingencia de la CAMe: ${date} (${kind}).`,
   communiqueKinds: {
@@ -280,7 +282,8 @@ const en: Dict = {
     'contingency-free': 'The contingency does not restrict your car this day.',
     'contingency-unknown-details': 'We could not read which plates the contingency restricts. Check the communiqué.',
     'contingency-pending': 'Active contingency: CAMe will announce the restrictions for this day.',
-    'contingency-unknown': 'We could not confirm whether there is an environmental contingency today.',
+    'contingency-last-known': 'According to the last communiqué we read. Check with CAMe whether it is still in force.',
+    'contingency-unknown': 'We could not confirm whether there is an environmental contingency today. Check the CAMe announcement before you leave.',
   },
 
   weekTitle: 'Next 7 days',
@@ -317,6 +320,7 @@ const en: Dict = {
   contingencyActiveNoPhase: 'Active environmental contingency',
   pollutants: { ozono: ' (ozone)', particulas: ' (particles)', combinada: ' (ozone and particles)' },
   contingencyUnknown: 'We could not confirm whether there is an environmental contingency',
+  contingencyLastKnown: 'Environmental contingency, according to the last communiqué we read',
   contingencyUnknownHelp: 'Check the official CAMe announcement before you leave.',
   contingencyLatest: (date: string, kind: string) => `Latest CAMe contingency communiqué: ${date} (${kind}).`,
   communiqueKinds: {
