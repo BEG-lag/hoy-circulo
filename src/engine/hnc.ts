@@ -91,6 +91,7 @@ export type NoteCode =
   | 'contingency-free'
   | 'contingency-unknown-details'
   | 'contingency-pending'
+  | 'contingency-last-known'
   | 'contingency-unknown';
 
 export interface Note {
@@ -238,7 +239,13 @@ export function evaluateDay(v: Vehicle, date: LocalDate, ctx: EvalContext = {}):
   let uncertain = false;
   let contingency: ContingencyRestriction | null = null;
   const eff = ctx.contingency;
-  if (eff?.state === 'active') {
+  if (eff && (eff.state === 'active' || eff.state === 'unknown')) {
+    // "unknown" means the status could not be confirmed right now. Restrictions
+    // already announced for this date still count, and without them the answer
+    // for today is "to be confirmed", never a plain yes.
+    const confirmed = eff.state === 'active';
+    const isToday = ctx.today === date;
+    const neverAffected = category === 'exempt-electric' || category === 'exempt-disability';
     const entry = eff.status.restrictions.find((r) => r.date === date) ?? null;
     if (entry) {
       contingency = entry;
@@ -250,20 +257,29 @@ export function evaluateDay(v: Vehicle, date: LocalDate, ctx: EvalContext = {}):
           to: toMinutes(entry.to),
           sources: RULES.contingency.sources,
         });
+        if (!confirmed) notes.push({ code: 'contingency-last-known' });
       } else if (outcome === 'exempt') notes.push({ code: 'contingency-exempt' });
-      else if (outcome === 'free') notes.push({ code: 'contingency-free' });
-      else {
+      else if (outcome === 'free') {
+        if (confirmed) notes.push({ code: 'contingency-free' });
+        else {
+          if (isToday) notes.push({ code: 'contingency-unknown' });
+          uncertain = true;
+        }
+      } else {
         notes.push({ code: 'contingency-unknown-details' });
         uncertain = true;
       }
-    } else if (ctx.today && compareDates(date, ctx.today) >= 0 && compareDates(date, addDays(ctx.today, 1)) <= 0) {
-      if (category !== 'exempt-electric' && category !== 'exempt-disability') {
-        notes.push({ code: 'contingency-pending' });
+    } else if (!neverAffected) {
+      if (confirmed) {
+        if (ctx.today && compareDates(date, ctx.today) >= 0 && compareDates(date, addDays(ctx.today, 1)) <= 0) {
+          notes.push({ code: 'contingency-pending' });
+          uncertain = true;
+        }
+      } else if (isToday) {
+        notes.push({ code: 'contingency-unknown' });
         uncertain = true;
       }
     }
-  } else if (eff?.state === 'unknown' && ctx.today === date) {
-    notes.push({ code: 'contingency-unknown' });
   }
 
   const windows = mergeWindows(restrictions);

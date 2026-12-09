@@ -22,6 +22,8 @@ export interface AppState {
 }
 
 export const STORAGE_KEY = 'hoy-circulo:v1';
+/** Last contingency status read, so the app still knows it when offline. */
+export const STATUS_KEY = 'hoy-circulo:status';
 const MAX_CARS = 20;
 
 export function defaultState(): AppState {
@@ -103,6 +105,24 @@ export function saveState(store: KeyValueStore | null, state: AppState): boolean
     return true;
   } catch {
     return false;
+  }
+}
+
+/** Last status saved on this device (untrusted: validate before use), or null. */
+export function loadSavedStatus(store: KeyValueStore | null): unknown {
+  try {
+    const raw = store?.getItem(STATUS_KEY);
+    return raw ? (JSON.parse(raw) as unknown) : null;
+  } catch {
+    return null;
+  }
+}
+
+export function saveStatus(store: KeyValueStore | null, status: unknown): void {
+  try {
+    store?.setItem(STATUS_KEY, JSON.stringify(status));
+  } catch {
+    // Blocked or full storage: the app works without it.
   }
 }
 

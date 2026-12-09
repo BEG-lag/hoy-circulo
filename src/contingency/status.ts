@@ -46,6 +46,12 @@ export interface ContingencyStatus {
 
 export const CAME_ARCHIVE_URL = 'https://www.gob.mx/comisionambiental/es/archivo/prensa';
 
+/**
+ * Live status: a small function that reads the CAMe archive when someone opens
+ * the app (src/server/status.ts). The status.json published with the site is the backup.
+ */
+export const LIVE_STATUS_URL = 'https://hoy-circulo.vercel.app/status.json';
+
 /** A status older than this is not trusted. */
 export const MAX_STATUS_AGE_MINUTES = 180;
 
@@ -171,4 +177,21 @@ export function effectiveStatus(
     return { status, state: 'unknown', unknownReason: status.error ? 'source-error' : 'unparsed', ageMinutes };
   }
   return { status, state: status.state, unknownReason: null, ageMinutes };
+}
+
+/**
+ * Picks the most recently checked of several untrusted statuses (live, backup,
+ * last one saved on this device). Ignores failed reads, which carry no
+ * information, and dates in the future. Returns null when none is usable.
+ */
+export function pickFreshest(candidates: readonly unknown[], now: Date): ContingencyStatus | null {
+  let best: ContingencyStatus | null = null;
+  for (const raw of candidates) {
+    const status = parseStatus(raw);
+    if (!status?.checkedAt || status.error?.startsWith('fetch-failed')) continue;
+    const checked = Date.parse(status.checkedAt);
+    if (checked > now.getTime() + 10 * 60_000) continue;
+    if (!best?.checkedAt || checked > Date.parse(best.checkedAt)) best = status;
+  }
+  return best;
 }

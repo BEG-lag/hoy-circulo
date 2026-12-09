@@ -19,11 +19,14 @@ import { DICTS } from '../src/app/i18n.ts';
 import {
   carLabel,
   defaultState,
+  loadSavedStatus,
   loadState,
   newId,
   parseState,
   removeCar,
   saveState,
+  saveStatus,
+  STATUS_KEY,
   STORAGE_KEY,
   upsertCar,
   type Car,
@@ -110,6 +113,14 @@ describe('describe (Spanish and English sentences)', () => {
     expect(active.lines[0]).toContain('holograma 1 con terminación 1, 3, 5, 7 y 9');
     expect(active.lines[0]).toContain('engomado rosa (7 y 8)');
     expect(active.links[0]?.href).toBe('https://www.gob.mx/comisionambiental/prensa/se-435677');
+    const later = new Date('2026-09-13T12:00:00-06:00');
+    const stale = effectiveStatus(activeStatus(now, [restriction({ date: '2026-09-13' })]).status, later);
+    const known = bannerView(stale, '2026-09-13', es, 'es');
+    expect(known.tone).toBe('alert');
+    expect(known.title).toContain('último comunicado');
+    expect(known.lines[0]).toContain('engomado rosa (7 y 8)');
+    expect(known.lines).toContain(es.contingencyUnknownHelp);
+    expect(bannerView(stale, '2026-09-14', es, 'es').title).toBe(es.contingencyUnknown);
     const none = effectiveStatus({ ...activeStatus(now, []).status, state: 'none', restrictions: [] }, now);
     expect(bannerView(none, '2026-09-12', en, 'en').title).toBe('No active environmental contingency');
   });
@@ -160,6 +171,18 @@ describe('storage', () => {
     expect(saveState(new BrokenStore(), defaultState())).toBe(false);
     expect(loadState(null)).toEqual(defaultState());
     expect(saveState(null, defaultState())).toBe(false);
+  });
+
+  it('keeps the last contingency status apart from the cars', () => {
+    const store = new MemoryStore();
+    expect(loadSavedStatus(store)).toBeNull();
+    saveStatus(store, { schema: 1 });
+    expect(loadSavedStatus(store)).toEqual({ schema: 1 });
+    store.setItem(STATUS_KEY, '{broken');
+    expect(loadSavedStatus(store)).toBeNull();
+    expect(loadSavedStatus(null)).toBeNull();
+    expect(loadSavedStatus(new BrokenStore())).toBeNull();
+    expect(() => saveStatus(new BrokenStore(), {})).not.toThrow();
   });
 
   it('ignores corrupt or hostile data', () => {

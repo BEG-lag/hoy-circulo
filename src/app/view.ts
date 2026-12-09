@@ -17,7 +17,7 @@ import {
 } from '../engine/hnc.ts';
 import { colorForDigit, parsePlate } from '../engine/plate.ts';
 import { verificationFor } from '../engine/verification.ts';
-import type { EffectiveStatus } from '../contingency/status.ts';
+import { effectiveStatus, type EffectiveStatus } from '../contingency/status.ts';
 import {
   bannerView,
   dayLabel,
@@ -364,7 +364,9 @@ function carsStrip(vm: ViewModel, on: Handlers, car: Car): HTMLElement {
 
 function answerCard(vm: ViewModel, car: Car): HTMLElement {
   const { t } = vm;
-  const now = evaluateNow(car, vm.now, { contingency: vm.status, today: vm.today });
+  // While the status is still loading, answer as "not confirmed" instead of a plain yes.
+  const contingency = vm.status ?? effectiveStatus(null, vm.now);
+  const now = evaluateNow(car, vm.now, { contingency, today: vm.today });
   const day = now.day;
   const verdict = verdictOf(day);
   const words =
@@ -399,7 +401,8 @@ function answerCard(vm: ViewModel, car: Car): HTMLElement {
 
 function weekCard(vm: ViewModel, car: Car): HTMLElement {
   const { t } = vm;
-  const days = evaluateDays(car, vm.today, 7, { contingency: vm.status, today: vm.today });
+  const contingency = vm.status ?? effectiveStatus(null, vm.now);
+  const days = evaluateDays(car, vm.today, 7, { contingency, today: vm.today });
   return h(
     'section',
     { class: 'card week', 'aria-labelledby': 'week-title' },

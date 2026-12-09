@@ -5,7 +5,7 @@ import '@fontsource/inter/latin-600.css';
 import '@fontsource/cormorant-garamond/latin-500-italic.css';
 import './styles.css';
 
-import { effectiveStatus, type EffectiveStatus } from '../contingency/status.ts';
+import { effectiveStatus, LIVE_STATUS_URL, pickFreshest, type ContingencyStatus, type EffectiveStatus } from '../contingency/status.ts';
 import { formatMinutes, toLocal } from '../engine/dates.ts';
 import { evaluateNow } from '../engine/hnc.ts';
 import { RULES } from '../rules/rules.ts';
@@ -14,10 +14,12 @@ import { DICTS } from './i18n.ts';
 import {
   browserStore,
   carLabel,
+  loadSavedStatus,
   loadState,
   newId,
   removeCar,
   saveState,
+  saveStatus,
   upsertCar,
   type AppState,
   type Car,
@@ -26,8 +28,9 @@ import { buildCarForm, renderBanner, renderFooter, renderHeader, renderMain, typ
 
 const store = browserStore();
 let state: AppState = loadState(store);
-let rawStatus: unknown = undefined;
-let status: EffectiveStatus | null = null;
+/** Freshest status known; null when every source failed, undefined while loading. */
+let rawStatus: ContingencyStatus | null | undefined = pickFreshest([loadSavedStatus(store)], new Date()) ?? undefined;
+let status: EffectiveStatus | null = rawStatus ? effectiveStatus(rawStatus, new Date()) : null;
 
 const headerRoot = document.getElementById('header-root');
 const bannerRoot = document.getElementById('banner-root');
@@ -151,15 +154,37 @@ const handlers: Handlers = {
   },
 };
 
-async function loadStatus(): Promise<void> {
+async function fetchStatus(url: string): Promise<unknown> {
   try {
-    const res = await fetch(`${import.meta.env.BASE_URL}status.json`, { cache: 'no-store' });
-    rawStatus = res.ok ? ((await res.json()) as unknown) : null;
+    const res = await fetch(url, { cache: 'no-store', credentials: 'omit', signal: AbortSignal.timeout(8_000) });
+    return res.ok ? ((await res.json()) as unknown) : null;
   } catch {
-    // Offline or blocked: the service worker may still have served a cached copy.
+    return null; // Offline, blocked or too slow: the other source may still answer.
   }
-  status = effectiveStatus(rawStatus ?? null, new Date());
+}
+
+function applyStatus(next: ContingencyStatus | null): void {
+  if (next && next !== rawStatus) saveStatus(store, next);
+  rawStatus = next;
+  status = effectiveStatus(rawStatus, new Date());
   render({ banner: true, main: !document.querySelector('.car-form-inline') });
+}
+
+/** Asks the live function and the copy published with the site; the most recently checked wins. */
+async function loadStatus(): Promise<void> {
+  const live = fetchStatus(LIVE_STATUS_URL);
+  const backup = fetchStatus(`${import.meta.env.BASE_URL}status.json`);
+  const now = () => new Date();
+  // Show the first source that answers with something trustworthy, then settle with both.
+  const early = (raw: unknown): void => {
+    const pick = pickFreshest([raw, rawStatus], now());
+    if (pick && pick.checkedAt !== rawStatus?.checkedAt && effectiveStatus(pick, now()).state !== 'unknown') applyStatus(pick);
+  };
+  const results = await Promise.all([
+    live.then((raw) => (early(raw), raw)),
+    backup.then((raw) => (early(raw), raw)),
+  ]);
+  applyStatus(pickFreshest([...results, rawStatus], now()));
 }
 
 /** What the main view depends on, minute to minute. */

@@ -197,7 +197,8 @@ const AIRE_URL = 'http://www.aire.cdmx.gob.mx/';
 export function bannerView(eff: EffectiveStatus | null, today: LocalDate, t: Dict, lang: Lang): BannerView {
   const archive = { href: SOURCES.cameArchivoPrensa.url, label: t.contingencyArchive };
   const aire = { href: AIRE_URL, label: t.contingencyAire };
-  if (!eff || eff.state === 'unknown') {
+  const lastKnown = eff?.state === 'unknown' && eff.status.restrictions.some((r) => r.date >= today);
+  if (!eff || (eff.state === 'unknown' && !lastKnown)) {
     return { tone: 'muted', title: t.contingencyUnknown, lines: [t.contingencyUnknownHelp], links: [archive, aire] };
   }
   const s = eff.status;
@@ -217,7 +218,11 @@ export function bannerView(eff: EffectiveStatus | null, today: LocalDate, t: Dic
   if (eff.state === 'preventive') {
     return { tone: 'warn', title: t.contingencyPreventive, lines: [...lines, ...(checked ? [checked] : [])], links };
   }
-  const title = s.phase ? t.contingencyActive(s.phase, s.pollutant ? t.pollutants[s.pollutant] : '') : t.contingencyActiveNoPhase;
+  const title = lastKnown
+    ? t.contingencyLastKnown
+    : s.phase
+      ? t.contingencyActive(s.phase, s.pollutant ? t.pollutants[s.pollutant] : '')
+      : t.contingencyActiveNoPhase;
   const detail: string[] = [];
   for (const r of s.restrictions.filter((x) => x.date >= today)) {
     const day = formatDate(r.date, t, { weekday: 'long', day: 'numeric', month: 'long' });
@@ -231,5 +236,6 @@ export function bannerView(eff: EffectiveStatus | null, today: LocalDate, t: Dic
     if (!r.hologram1Digits || !r.hologram0Digits) parts.push(t.contingencyUnreadable);
     detail.push(`${t.contingencyRestrictionsFor(day)} ${parts.join('; ')}.`);
   }
+  if (lastKnown) detail.push(t.contingencyUnknownHelp);
   return { tone: 'alert', title, lines: [...detail, ...lines, ...(checked ? [checked] : [])], links };
 }

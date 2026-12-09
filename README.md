@@ -41,7 +41,7 @@
 - **Environmental contingency banner** fed by the official CAMe communiqués (see [live status](#live-contingency-status)). When the status cannot be confirmed, it says so and links to the official announcement instead of guessing.
 - **Next emissions check window** by sticker color, with projected dates clearly marked when SEDEMA has not published that semester's program yet.
 - **Add to my calendar:** one .ics file with recurring no-drive events (RRULE) and the emissions check windows for the next 12 months, with optional reminders. Works with Google Calendar, Apple Calendar and Outlook.
-- **Several cars**, saved only in your browser (localStorage). No accounts, no server, no analytics, no cookies, no third-party requests (fonts are self-hosted).
+- **Several cars**, saved only in your browser (localStorage). No accounts, no analytics, no cookies (fonts are self-hosted). The only request outside the site asks a small public function for the contingency status; it never carries your plates or any car data.
 - **Installable PWA** that works offline after the first visit.
 - **Accessible:** labelled controls, keyboard friendly, visible focus, color never carries meaning alone (every status has text and an icon), no horizontal scroll at 375 px, respects `prefers-reduced-motion`.
 
@@ -55,9 +55,13 @@ flowchart LR
     Engine --> Answer["Today / next 7 days /<br/>emissions check"]
     Engine --> ICS[".ics calendar<br/>(RRULE, 12 months)"]
     Store[("localStorage:<br/>your cars")] <--> UI
-    Status["status.json"] --> Engine
+    Status["freshest status"] --> Engine
   end
-  subgraph Actions["GitHub Actions, every 30 min"]
+  subgraph Live["Vercel function, when you open the app"]
+    Func["src/server/status.ts<br/>(cached 10 min)"]
+  end
+  CAMe --> Func --> Status
+  subgraph Actions["GitHub Actions, backup"]
     Fetch["scripts/fetch-status.ts"] --> Parse["Parse CAMe<br/>communiqués"] --> JSON["status.json"]
   end
   CAMe["CAMe press archive<br/>(gob.mx)"] --> Fetch
@@ -86,9 +90,10 @@ Every rule was read in the official documents on 17 Nov 2026. Articles, quotes a
 
 There is no official API or working RSS feed for contingencies. The most stable official source found is the **[CAMe press archive on gob.mx](https://www.gob.mx/comisionambiental/es/archivo/prensa)**, where CAMe publishes every activation, follow-up and suspension with a fixed template.
 
-- A scheduled GitHub Action ([`deploy.yml`](.github/workflows/deploy.yml)) runs every 30 minutes all year (in 2026 there were contingencies in March, April and September), reads the latest communiqués with [`scripts/fetch-status.ts`](scripts/fetch-status.ts), writes `status.json` and redeploys the site. When the status changes, the file is also committed, so the history is an audit log.
+- **Live:** when you open the app, a small function on Vercel ([`src/server/status.ts`](src/server/status.ts)) reads the latest communiqués and keeps the answer for 10 minutes, so it does not depend on a schedule.
+- **Backup:** a scheduled GitHub Action ([`deploy.yml`](.github/workflows/deploy.yml)) is set to run every 30 minutes, although GitHub actually runs it a few times a day. It reads the latest communiqués with [`scripts/fetch-status.ts`](scripts/fetch-status.ts), writes `status.json` and redeploys the site. When the status changes, the file is also committed, so the history is an audit log.
 - The parser extracts, per day, which holograms and plate endings cannot drive. Anything it cannot read stays empty and the app says "check the communiqué".
-- The app distrusts the file when it is older than 3 hours, when the last fetch failed, or when an active contingency has had no new bulletin for 36 hours. In those cases it shows "We could not confirm whether there is an environmental contingency" with links to CAMe and [aire.cdmx.gob.mx](http://www.aire.cdmx.gob.mx/).
+- The app distrusts the file when it is older than 3 hours, when the last fetch failed, or when an active contingency has had no new bulletin for 36 hours. In those cases it never says a plain "you can drive today" to a car a contingency could stop: restrictions already announced for today still apply, and otherwise the answer is "to be confirmed", with links to CAMe and [aire.cdmx.gob.mx](http://www.aire.cdmx.gob.mx/).
 - The parser is tested against trimmed copies of real 2026 communiqués in [`test/fixtures`](test/fixtures).
 
 ## Development
@@ -98,7 +103,7 @@ Requires Node 22.18 or later (TypeScript runs natively in the scripts).
 ```bash
 npm ci
 npm run dev          # http://localhost:5173/hoy-circulo/
-npm test             # 101 tests (Vitest)
+npm test             # 113 tests (Vitest)
 npm run typecheck && npm run lint && npm run check:dashes
 npm run build        # static site in dist/
 npm run status       # fetch the live CAMe status into public/status.json
@@ -110,7 +115,8 @@ The tests include an exhaustive matrix (every hologram x plate origin x digit x 
 ```
 src/rules/         rules as data + official sources
 src/engine/        Hoy No Circula, verification, plate parsing, dates
-src/contingency/   status.json schema and CAMe communiqué parser
+src/contingency/   status.json schema, CAMe reader and communiqué parser
+src/server/        live status function (Vercel)
 src/ics/           iCalendar export
 src/app/           UI (vanilla TypeScript), i18n, storage
 scripts/           status fetcher, screenshots, icons, em dash check
@@ -126,7 +132,7 @@ Each semester SEDEMA publishes a new verification program in the Gaceta Oficial.
 - Private cars only. Taxis, public transport, freight and motorcycles have their own rules and are not modeled.
 - 2027 emissions check dates are projections until SEDEMA publishes the program; the State of Mexico calendar was not verified in its own official gazette (the app says so).
 - For plates with two numeric groups, the 2014 decree and the 2026 verification program describe the digit differently; the app asks you to confirm with your sticker color.
-- The live contingency status depends on CAMe publishing on gob.mx and on the page keeping its format. GitHub may delay scheduled runs, and disables them after 60 days without repository activity.
+- The live contingency status depends on CAMe publishing on gob.mx and on the page keeping its format. If the live function fails, the backup may be hours old: GitHub delays scheduled runs, and disables them after 60 days without repository activity.
 - The Toluca and Santiago Tianguistenco metropolitan programs are not covered.
 
 ## Disclaimer

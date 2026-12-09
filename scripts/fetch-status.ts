@@ -1,71 +1,46 @@
 /**
  * Reads the CAMe press archive on gob.mx, finds the latest contingency
- * communiqué and writes public/status.json for the app.
+ * communiqué and writes public/status.json, the backup the app uses when the
+ * live function (src/server/status.ts) does not answer.
  *
  *   node scripts/fetch-status.ts [--out public/status.json]
  *
- * Runs in GitHub Actions every 30 minutes (see .github/workflows/deploy.yml).
- * It never fails the build: when the source cannot be read it writes an
- * "unknown" status, and the app tells people to check the official
- * communiqué instead of guessing.
+ * Runs in GitHub Actions (see .github/workflows/deploy.yml). It never fails the
+ * build: when the source cannot be read it keeps the previous status, with its
+ * old date, so the app knows it is not confirmed but does not lose the
+ * restrictions already announced.
  */
-import { mkdir, writeFile } from 'node:fs/promises';
+import { mkdir, readFile, writeFile } from 'node:fs/promises';
 import { dirname, resolve } from 'node:path';
-import { buildStatus, communiquesToFetch, parseArchive } from '../src/contingency/parse.ts';
-import { CAME_ARCHIVE_URL, type ContingencyStatus } from '../src/contingency/status.ts';
+import { DEFAULT_USER_AGENT, fetchContingencyStatus } from '../src/contingency/fetch.ts';
+import { emptyStatus, pickFreshest, type ContingencyStatus } from '../src/contingency/status.ts';
 
 const args = process.argv.slice(2);
 const outIndex = args.indexOf('--out');
 const outArg = outIndex >= 0 ? args[outIndex + 1] : undefined;
 const OUT = resolve(outArg ?? resolve(import.meta.dirname, '../public/status.json'));
-const USER_AGENT = process.env.STATUS_USER_AGENT ?? 'Mozilla/5.0 (compatible; contingency-status-bot/1.0)';
-const TIMEOUT_MS = 20_000;
 
-async function get(url: string): Promise<string> {
-  let lastError: unknown;
-  for (let attempt = 1; attempt <= 3; attempt++) {
-    try {
-      const res = await fetch(url, {
-        headers: { 'User-Agent': USER_AGENT, Accept: 'text/html,application/javascript,*/*' },
-        signal: AbortSignal.timeout(TIMEOUT_MS),
-      });
-      if (!res.ok) throw new Error(`HTTP ${res.status} for ${url}`);
-      return await res.text();
-    } catch (error) {
-      lastError = error;
-      await new Promise((r) => setTimeout(r, 1500 * attempt));
-    }
+async function previous(): Promise<ContingencyStatus | null> {
+  try {
+    return pickFreshest([JSON.parse(await readFile(OUT, 'utf8')) as unknown], new Date());
+  } catch {
+    return null;
   }
-  throw lastError instanceof Error ? lastError : new Error(String(lastError));
 }
 
 async function main(): Promise<void> {
-  const now = new Date();
   let status: ContingencyStatus;
   try {
-    const archive = await get(`${CAME_ARCHIVE_URL}?idiom=es`);
-    const items = parseArchive(archive);
-    const pages = new Map<string, string>();
-    for (const url of communiquesToFetch(items)) {
-      try {
-        pages.set(url, await get(`${url}?idiom=es`));
-      } catch (error) {
-        console.warn(`Could not read ${url}: ${String(error)}`);
-      }
-    }
-    status = buildStatus(items, pages, now);
+    status = await fetchContingencyStatus({ userAgent: process.env.STATUS_USER_AGENT ?? DEFAULT_USER_AGENT });
   } catch (error) {
-    status = {
-      schema: 1,
-      checkedAt: now.toISOString(),
-      state: 'unknown',
-      phase: null,
-      pollutant: null,
-      communique: null,
-      restrictions: [],
-      sourceUrl: CAME_ARCHIVE_URL,
-      error: `fetch-failed: ${error instanceof Error ? error.message : String(error)}`.slice(0, 200),
-    };
+    const message = `fetch-failed: ${error instanceof Error ? error.message : String(error)}`.slice(0, 200);
+    console.warn(message);
+    const kept = await previous();
+    if (kept) {
+      console.log(`status.json kept as it was (checked ${kept.checkedAt ?? 'never'})`);
+      return;
+    }
+    status = { ...emptyStatus(message), checkedAt: new Date().toISOString() };
   }
   await mkdir(dirname(OUT), { recursive: true });
   await writeFile(OUT, `${JSON.stringify(status, null, 2)}\n`);

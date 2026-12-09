@@ -41,7 +41,7 @@
 - **Aviso de contingencia ambiental** alimentado por los comunicados oficiales de la CAMe (ver [estado en vivo](#estado-de-contingencia-en-vivo)). Si no se puede confirmar, lo dice y te manda al anuncio oficial en vez de adivinar.
 - **Próximo periodo de verificación** según tu engomado, con las fechas proyectadas marcadas cuando la SEDEMA aún no publica el programa de ese semestre.
 - **Agregar a mi calendario:** un archivo .ics con eventos recurrentes (RRULE) de los días sin circular y los periodos de verificación de los próximos 12 meses, con recordatorios opcionales. Funciona con Google Calendar, Apple Calendar y Outlook.
-- **Varios autos**, guardados solo en tu navegador (localStorage). Sin cuentas, sin servidor, sin analítica, sin cookies, sin peticiones a terceros (las fuentes tipográficas van incluidas).
+- **Varios autos**, guardados solo en tu navegador (localStorage). Sin cuentas, sin analítica, sin cookies (las fuentes tipográficas van incluidas). La única consulta fuera del sitio pide a una pequeña función pública el estado de contingencia; nunca lleva tus placas ni datos de tu auto.
 - **PWA instalable** que funciona sin conexión después de la primera visita.
 - **Accesible:** controles con etiqueta, uso con teclado, foco visible, el color nunca es la única señal (cada estado tiene texto e ícono), sin desplazamiento horizontal a 375 px, respeta `prefers-reduced-motion`.
 
@@ -55,9 +55,13 @@ flowchart LR
     Motor --> Respuesta["Hoy / 7 días /<br/>verificación"]
     Motor --> ICS["Calendario .ics<br/>(RRULE, 12 meses)"]
     Guardado[("localStorage:<br/>tus autos")] <--> UI
-    Estado["status.json"] --> Motor
+    Estado["estado más reciente"] --> Motor
   end
-  subgraph Actions["GitHub Actions, cada 30 min"]
+  subgraph Vivo["Función en Vercel, al abrir la aplicación"]
+    Func["src/server/status.ts<br/>(guarda 10 min)"]
+  end
+  CAMe --> Func --> Estado
+  subgraph Actions["GitHub Actions, respaldo"]
     Lee["scripts/fetch-status.ts"] --> Analiza["Lee comunicados<br/>de la CAMe"] --> JSON["status.json"]
   end
   CAMe["Archivo de prensa<br/>de la CAMe (gob.mx)"] --> Lee
@@ -86,9 +90,10 @@ Cada regla se leyó en los documentos oficiales el 17 de noviembre de 2026. Nume
 
 No hay API oficial ni RSS que funcione para las contingencias. La fuente oficial más estable que se encontró es el **[archivo de prensa de la CAMe en gob.mx](https://www.gob.mx/comisionambiental/es/archivo/prensa)**, donde la CAMe publica cada activación, continuación y suspensión con una plantilla fija.
 
-- Una GitHub Action programada ([`deploy.yml`](.github/workflows/deploy.yml)) corre cada 30 minutos todo el año (en 2026 hubo contingencias en marzo, abril y septiembre), lee los comunicados más recientes con [`scripts/fetch-status.ts`](scripts/fetch-status.ts), escribe `status.json` y vuelve a publicar el sitio. Cuando el estado cambia, también hace commit del archivo, así el historial queda como bitácora.
+- **En vivo:** al abrir la aplicación, una pequeña función en Vercel ([`src/server/status.ts`](src/server/status.ts)) lee los comunicados más recientes y guarda la respuesta 10 minutos, así que no depende de un horario.
+- **Respaldo:** una GitHub Action programada ([`deploy.yml`](.github/workflows/deploy.yml)) está puesta cada 30 minutos, aunque en la práctica GitHub la corre pocas veces al día. Lee los comunicados más recientes con [`scripts/fetch-status.ts`](scripts/fetch-status.ts), escribe `status.json` y vuelve a publicar el sitio. Cuando el estado cambia, también hace commit del archivo, así el historial queda como bitácora.
 - El lector extrae, por día, qué hologramas y terminaciones no circulan. Lo que no puede leer queda vacío y la aplicación dice "revisa el comunicado".
-- La aplicación desconfía del archivo si tiene más de 3 horas, si la última lectura falló, o si una contingencia activa lleva 36 horas sin boletín nuevo. En esos casos muestra "No pudimos confirmar si hay contingencia ambiental" con ligas a la CAMe y a [aire.cdmx.gob.mx](http://www.aire.cdmx.gob.mx/).
+- La aplicación desconfía del archivo si tiene más de 3 horas, si la última lectura falló, o si una contingencia activa lleva 36 horas sin boletín nuevo. En esos casos nunca responde un "SÍ circulas" seguro a un auto que la contingencia podría parar: las restricciones ya anunciadas para hoy se siguen aplicando y, si no hay, la respuesta es "por confirmar", con ligas a la CAMe y a [aire.cdmx.gob.mx](http://www.aire.cdmx.gob.mx/).
 - El lector se prueba con copias recortadas de comunicados reales de 2026 en [`test/fixtures`](test/fixtures).
 
 ## Desarrollo
@@ -98,7 +103,7 @@ Requiere Node 22.18 o posterior (los scripts corren TypeScript de forma nativa).
 ```bash
 npm ci
 npm run dev          # http://localhost:5173/hoy-circulo/
-npm test             # 101 pruebas (Vitest)
+npm test             # 113 pruebas (Vitest)
 npm run typecheck && npm run lint && npm run check:dashes
 npm run build        # sitio estático en dist/
 npm run status       # trae el estado de la CAMe a public/status.json
@@ -111,6 +116,7 @@ Las pruebas incluyen una matriz exhaustiva (cada holograma x origen de placas x 
 src/rules/         reglas como datos + fuentes oficiales
 src/engine/        Hoy No Circula, verificación, placas, fechas
 src/contingency/   esquema de status.json y lector de comunicados de la CAMe
+src/server/        función del estado en vivo (Vercel)
 src/ics/           exportación iCalendar
 src/app/           interfaz (TypeScript sin framework), idiomas, guardado
 scripts/           estado de contingencia, capturas, íconos, revisión de rayas
@@ -126,7 +132,7 @@ Cada semestre la SEDEMA publica un nuevo programa de verificación en la Gaceta 
 - Solo autos particulares. Taxis, transporte público, carga y motocicletas tienen reglas propias y no se modelan.
 - Las fechas de verificación de 2027 son proyecciones hasta que la SEDEMA publique el programa; el calendario del Estado de México no se verificó en su propia gaceta (la aplicación lo advierte).
 - Para placas con dos series de números, el decreto de 2014 y el programa de verificación de 2026 describen el dígito de forma distinta; la aplicación te pide confirmarlo con el color de tu engomado.
-- El estado en vivo depende de que la CAMe publique en gob.mx y de que la página conserve su formato. GitHub puede retrasar las ejecuciones programadas y las desactiva tras 60 días sin actividad en el repositorio.
+- El estado en vivo depende de que la CAMe publique en gob.mx y de que la página conserve su formato. Si la función en vivo falla, el respaldo puede tener horas de atraso: GitHub retrasa las ejecuciones programadas y las desactiva tras 60 días sin actividad en el repositorio.
 - No cubre los programas de las zonas metropolitanas de Toluca y Santiago Tianguistenco.
 
 ## Aviso
