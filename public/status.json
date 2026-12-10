@@ -1,36 +1,16 @@
 {
   "schema": 1,
-  "checkedAt": "2026-12-09T17:41:10.309Z",
+  "checkedAt": "2026-12-10T08:13:49.768Z",
   "sourceUrl": "https://www.gob.mx/comisionambiental/es/archivo/prensa",
-  "state": "active",
-  "phase": "I",
-  "pollutant": "ozono",
+  "state": "none",
+  "phase": null,
+  "pollutant": null,
   "communique": {
-    "title": "SE MANTIENE LA FASE I DE CONTINGENCIA AMBIENTAL ATMOSFÉRICA POR OZONO EN LA ZONA METROPOLITANA DEL VALLE DE MÉXICO 10:00 hrs.",
-    "url": "https://www.gob.mx/comisionambiental/prensa/se-mantiene-la-fase-i-de-contingencia-ambiental-atmosferica-por-ozono-en-la-zona-metropolitana-del-valle-de-mexico-10-00-hrs",
+    "title": "SE SUSPENDE LA CONTINGENCIA AMBIENTAL ATMOSFÉRICA POR OZONO EN LA ZONA METROPOLITANA DEL VALLE DE MÉXICO (ZMVM) 20:00",
+    "url": "https://www.gob.mx/comisionambiental/prensa/se-suspende-la-contingencia-ambiental-atmosferica-por-ozono-en-la-zona-metropolitana-del-valle-de-mexico-zmvm-20-00",
     "date": "2026-12-09",
-    "kind": "mantiene"
+    "kind": "suspende"
   },
-  "restrictions": [
-    {
-      "date": "2026-12-09",
-      "from": "5:00",
-      "to": "22:00",
-      "hologram2": true,
-      "hologram1Digits": [
-        1,
-        3,
-        4,
-        5,
-        7,
-        9
-      ],
-      "hologram0Digits": [
-        3,
-        4
-      ],
-      "hologram0Color": "rojo"
-    }
-  ],
+  "restrictions": [],
   "error": null
 }
