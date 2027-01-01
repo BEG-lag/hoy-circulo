@@ -1,16 +1,29 @@
 {
   "schema": 1,
-  "checkedAt": "2026-12-10T08:13:49.768Z",
+  "checkedAt": "2027-01-01T21:48:28.632Z",
   "sourceUrl": "https://www.gob.mx/comisionambiental/es/archivo/prensa",
-  "state": "none",
-  "phase": null,
-  "pollutant": null,
+  "state": "active",
+  "phase": "I",
+  "pollutant": "particulas",
   "communique": {
-    "title": "SE SUSPENDE LA CONTINGENCIA AMBIENTAL ATMOSFÉRICA POR OZONO EN LA ZONA METROPOLITANA DEL VALLE DE MÉXICO (ZMVM) 20:00",
-    "url": "https://www.gob.mx/comisionambiental/prensa/se-suspende-la-contingencia-ambiental-atmosferica-por-ozono-en-la-zona-metropolitana-del-valle-de-mexico-zmvm-20-00",
-    "date": "2026-12-09",
-    "kind": "suspende"
+    "title": "SE ACTIVA LA FASE I DE CONTINGENCIA AMBIENTAL ATMOSFÉRICA POR PARTÍCULAS PM10 Y PM2.5 EN LA ZONA METROPOLITANA DEL VALLE DE MÉXICO, 11 horas",
+    "url": "https://www.gob.mx/comisionambiental/prensa/se-activa-la-fase-i-de-contingencia-ambiental-atmosferica-por-particulas-pm10-y-pm2-5-en-la-zona-metropolitana-del-valle-de-mexico",
+    "date": "2027-01-01",
+    "kind": "activa"
   },
-  "restrictions": [],
+  "restrictions": [
+    {
+      "date": "2027-01-02",
+      "from": "5:00",
+      "to": "22:00",
+      "hologram2": true,
+      "hologram1Digits": null,
+      "hologram0Digits": [
+        3,
+        4
+      ],
+      "hologram0Color": "rojo"
+    }
+  ],
   "error": null
 }
